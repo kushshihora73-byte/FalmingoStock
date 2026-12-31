@@ -1,26 +1,20 @@
 /**
- * Flamingo Stock Manager — Embroidery Account Backend (v4.0)
+ * Flamingo Stock Manager — Embroidery Account Backend (v4.1)
  *
  * Features:
  *   - Embroidery IN Entry: Date, Party Name (auto-added to Party_Master), Party Chalan No,
- *     Flamingo Chalan No, Design No, Unit (PCS / MTR), Qty, Remark
- *   - Embroidery OUT Entry: Linked to exact IN Entry (`InEntryID`) with STRICT over-OUT block
- *     (server-side LockService check: cannot OUT more than available balance!)
+ *     Design No, Unit (PCS / MTR), Qty, Remark
+ *   - Embroidery OUT Entry: Linked to exact IN Entry (`InEntryID`), karigar enters Flamingo Chalan No
+ *     at dispatch time, with STRICT over-OUT block (server-side LockService check)
  *   - Partial OUT support (e.g. 100 PCS IN -> 40 OUT -> 60 PCS remains pending in dropdown)
  *   - Party-Wise & Design-Wise Stock summary tabs (PCS & MTR kept cleanly separated!)
  *   - Users & Permissions + Login (Name + Mobile + PIN) preserved with fast CacheService
  *
- * Tabs:
- *   1. IN_Entry         (ID | Date | Party Name | Party Chalan No | Flamingo Chalan No | Design No | Unit | Qty | Remark | Created At | Created By)
- *   2. OUT_Entry        (ID | Date | InEntryID | Party Name | Party Chalan No | Flamingo Chalan No | Design No | Unit | Qty | Remark | Created At | Created By)
- *   3. Party_Master     (Party Name | Created At | Created By)
- *   4. Stock_PartyWise  (Party Name | Unit | Total IN | Total OUT | Balance | Status | Last Updated)
- *   5. Stock_DesignWise (Design No | Unit | Total IN | Total OUT | Balance | Status | Last Updated)
- *   6. Users
- *   7. Sessions
+ * Note: IN_Entry keeps column E (`Flamingo Chalan No`) empty for backward-compatibility with
+ * existing v4.0 sheets — no column shift!
  */
 
-const APP_VERSION = '4.0';
+const APP_VERSION = '4.1';
 const SESSION_DAYS = 3650; // Stay logged in until manual Logout or Admin disables/resets user
 const SCHEMA_CACHE_KEY = 'flm_schema_ready_v4';
 const PARTIES_CACHE_KEY = 'flm_parties_v4';
@@ -862,13 +856,15 @@ function updateInEntry_(ss, input, user) {
     currentRow[10] || safeText_(user ? (user.name || user.username) : ''),
   ]]);
 
-  // Keep denormalized Party/Chalan/Design on linked OUT rows in sync
+  // Keep denormalized Party/Party Chalan/Design/Unit on linked OUT rows in sync
+  // (OUT's Flamingo Chalan No is entered independently on OUT, so do NOT overwrite col 6!)
   if (linkedOutRowNums.length > 0) {
     linkedOutRowNums.forEach(function (rNum) {
-      outSheet.getRange(rNum, 4, 1, 5).setValues([[
+      outSheet.getRange(rNum, 4, 1, 2).setValues([[
         safeText_(entry.partyName),
         safeText_(entry.partyChalanNo),
-        safeText_(entry.flamingoChalanNo),
+      ]]);
+      outSheet.getRange(rNum, 7, 1, 2).setValues([[
         safeText_(entry.designNo),
         entry.unit,
       ]]);
@@ -890,6 +886,7 @@ function updateOutEntry_(ss, input, user) {
     id: id,
     date: input.date,
     inEntryId: input.inEntryId || existing[2],
+    flamingoChalanNo: input.flamingoChalanNo !== undefined ? input.flamingoChalanNo : unescapeText_(existing[5]),
     qty: input.qty,
     remark: input.remark,
   };
@@ -942,7 +939,6 @@ function validateInEntry_(ss, input, user) {
   const date = normalizeDateString_(input.date);
   const partyRaw = String(input.partyName || '').trim().replace(/\s+/g, ' ');
   const partyChalanNo = String(input.partyChalanNo || '').trim();
-  const flamingoChalanNo = String(input.flamingoChalanNo || '').trim();
   const designNo = normalizeCode_(input.designNo);
   const unit = String(input.unit || '').trim().toUpperCase();
   const qty = Number(input.qty);
@@ -951,7 +947,6 @@ function validateInEntry_(ss, input, user) {
   if (!date) throw new Error('Date is required.');
   if (!partyRaw) throw new Error('Party Name is required.');
   if (!partyChalanNo) throw new Error('Party Chalan Number is required.');
-  if (!flamingoChalanNo) throw new Error('Flamingo Chalan Number is required.');
   if (!designNo) throw new Error('Design No is required.');
   if (ALLOWED_UNITS.indexOf(unit) === -1) throw new Error('Unit must be PCS or MTR.');
   if (!isFinite(qty) || qty <= 0) throw new Error('Quantity must be greater than 0.');
@@ -963,7 +958,7 @@ function validateInEntry_(ss, input, user) {
     date: date,
     partyName: partyName,
     partyChalanNo: partyChalanNo,
-    flamingoChalanNo: flamingoChalanNo,
+    flamingoChalanNo: '', // Now entered on OUT only
     designNo: designNo,
     unit: unit,
     qty: round2_(qty),
@@ -974,11 +969,13 @@ function validateInEntry_(ss, input, user) {
 function validateOutEntry_(ss, input, excludeOutId) {
   const date = normalizeDateString_(input.date);
   const inEntryId = String(input.inEntryId || '').trim();
+  const flamingoChalanNo = String(input.flamingoChalanNo || '').trim();
   const qty = round2_(Number(input.qty));
   const remark = String(input.remark || '').trim();
 
   if (!date) throw new Error('Date is required.');
-  if (!inEntryId) throw new Error('Please select a pending Party / Chalan / Design.');
+  if (!inEntryId) throw new Error('Please select a pending Party / Chalan.');
+  if (!flamingoChalanNo) throw new Error('Flamingo Chalan Number is required.');
   if (!isFinite(qty) || qty <= 0) throw new Error('OUT Quantity must be greater than 0.');
 
   // Load authoritative IN entry
@@ -1029,7 +1026,7 @@ function validateOutEntry_(ss, input, excludeOutId) {
     inEntryId: matchedIn.id,
     partyName: matchedIn.partyName,
     partyChalanNo: matchedIn.partyChalanNo,
-    flamingoChalanNo: matchedIn.flamingoChalanNo,
+    flamingoChalanNo: flamingoChalanNo,
     designNo: matchedIn.designNo,
     unit: matchedIn.unit,
     qty: qty,
@@ -1093,6 +1090,7 @@ function readAllData_(ss) {
     const partyName = unescapeText_(r[3]);
     const partyChalanNo = unescapeText_(r[4]);
     const flamingoChalanNo = unescapeText_(r[5]);
+    if (flamingoChalanNo) flamingoChalanSet[flamingoChalanNo] = true;
     const designNo = normalizeCode_(unescapeText_(r[6]));
     const unit = String(r[7] || 'PCS').trim().toUpperCase();
     outEntries.push({
@@ -1154,7 +1152,7 @@ function readAllData_(ss) {
       if (pCmp !== 0) return pCmp;
       const dCmp = String(a.date).localeCompare(String(b.date));
       if (dCmp !== 0) return dCmp;
-      return naturalSort_(a.flamingoChalanNo, b.flamingoChalanNo);
+      return naturalSort_(a.partyChalanNo, b.partyChalanNo);
     });
 
   return {

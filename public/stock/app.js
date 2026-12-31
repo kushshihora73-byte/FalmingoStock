@@ -293,6 +293,7 @@
     state.outEntries.forEach(function (e) {
       const inId = String(e.inEntryId || '').trim();
       if (inId) outByIn[inId] = round2((outByIn[inId] || 0) + (Number(e.qty) || 0));
+      if (e.flamingoChalanNo) fChalanSet[e.flamingoChalanNo] = true;
     });
 
     state.inEntries.forEach(function (e) {
@@ -304,7 +305,6 @@
       if (e.partyName) partySet[e.partyName] = true;
       if (e.designNo) designSet[normalizeCode(e.designNo)] = true;
       if (e.partyChalanNo) pChalanSet[e.partyChalanNo] = true;
-      if (e.flamingoChalanNo) fChalanSet[e.flamingoChalanNo] = true;
     });
 
     state.pendingItems = state.inEntries
@@ -315,7 +315,7 @@
         if (pCmp !== 0) return pCmp;
         const dCmp = String(a.date).localeCompare(String(b.date));
         if (dCmp !== 0) return dCmp;
-        return naturalSort(a.flamingoChalanNo, b.flamingoChalanNo);
+        return naturalSort(a.partyChalanNo, b.partyChalanNo);
       });
 
     // Party-wise grouped by (partyName + unit)
@@ -590,6 +590,7 @@
       renderPendingPickerList();
     });
     el('outQty').addEventListener('input', validateOutQtyLive);
+    el('outFlamingoChalan').addEventListener('input', validateOutQtyLive);
 
     // Close pending picker when clicking outside
     document.addEventListener('click', function (e) {
@@ -739,7 +740,6 @@
     el('inSubmitBtn').textContent = 'Save IN Entry';
     el('inParty').value = '';
     el('inPartyChalan').value = '';
-    el('inFlamingoChalan').value = '';
     el('inDesign').value = '';
     el('inQty').value = '';
     el('inRemark').value = '';
@@ -758,14 +758,14 @@
       date: el('inDate').value,
       partyName: canonicalParty,
       partyChalanNo: el('inPartyChalan').value.trim(),
-      flamingoChalanNo: el('inFlamingoChalan').value.trim(),
+      flamingoChalanNo: '',
       designNo: normalizeCode(el('inDesign').value),
       unit: el('inUnit').value || 'PCS',
       qty: round2(Number(el('inQty').value)),
       remark: el('inRemark').value.trim(),
     };
 
-    if (!entry.date || !entry.partyName || !entry.partyChalanNo || !entry.flamingoChalanNo || !entry.designNo || !(entry.qty > 0)) {
+    if (!entry.date || !entry.partyName || !entry.partyChalanNo || !entry.designNo || !(entry.qty > 0)) {
       showToast('Please fill all required fields cleanly.', 'warn');
       return;
     }
@@ -799,7 +799,6 @@
         if (o.inEntryId === editId) {
           o.partyName = entry.partyName;
           o.partyChalanNo = entry.partyChalanNo;
-          o.flamingoChalanNo = entry.flamingoChalanNo;
           o.designNo = entry.designNo;
           o.unit = entry.unit;
         }
@@ -995,13 +994,12 @@
       return '<button type="button" class="picker-option' + (isSel ? ' selected' : '') + '" data-pick-id="' + escapeAttr(item.id) + '">' +
         '<div class="picker-opt-main">' +
           '<div class="picker-opt-title">' +
-            '<span>Design: ' + escapeHtml(item.designNo) + '</span>' +
+            '<span class="picker-chalan-pill">Chalan: ' + escapeHtml(item.partyChalanNo) + '</span>' +
             unitTag(item.unit) +
           '</div>' +
           '<div class="picker-opt-meta">' +
-            '<span>P.Ch: <strong>' + escapeHtml(item.partyChalanNo) + '</strong></span>' +
-            '<span>F.Ch: <strong>' + escapeHtml(item.flamingoChalanNo) + '</strong></span>' +
-            '<span>' + escapeHtml(item.date) + '</span>' +
+            '<span>Design: <strong>' + escapeHtml(item.designNo) + '</strong></span>' +
+            '<span>Date: ' + escapeHtml(item.date) + '</span>' +
           '</div>' +
         '</div>' +
         '<div class="picker-opt-qty">' +
@@ -1023,11 +1021,10 @@
     el('outInEntryId').value = item.id;
     const avail = getAvailableForInEntry(item);
     el('pendingPickerLabel').textContent =
-      'Design ' + item.designNo + ' • P.Ch ' + item.partyChalanNo + ' • F.Ch ' + item.flamingoChalanNo + ' (' + formatNum(avail) + ' ' + item.unit + ' left)';
+      'Chalan ' + item.partyChalanNo + ' • Design ' + item.designNo + ' (' + formatNum(avail) + ' ' + item.unit + ' left)';
     closePendingPicker();
 
     el('outAutoPartyChalan').textContent = item.partyChalanNo;
-    el('outAutoFlamingoChalan').textContent = item.flamingoChalanNo;
     el('outAutoDesign').textContent = item.designNo;
     el('outAutoUnit').textContent = item.unit;
     el('outAutofillBox').hidden = false;
@@ -1036,7 +1033,11 @@
     el('outQty').disabled = false;
     el('outQty').max = String(avail);
     validateOutQtyLive();
-    el('outQty').focus();
+    if (!el('outFlamingoChalan').value.trim()) {
+      el('outFlamingoChalan').focus();
+    } else {
+      el('outQty').focus();
+    }
   }
 
   function clearSelectedPendingItem() {
@@ -1141,8 +1142,16 @@
       ? 'Full stock dispatch! Pending list mathi hati jase.'
       : 'Remaining pending after OUT: ' + formatNum(after) + ' ' + item.unit;
     hint.className = 'field-hint ok';
+
+    const flChalan = el('outFlamingoChalan').value.trim();
+    if (!flChalan) {
+      submitBtn.disabled = true;
+      el('outLiveSummary').innerHTML = '<span>Enter <strong>Flamingo Chalan No</strong> to save OUT entry.</span>';
+      return { valid: false, reason: 'missing_flamingo_chalan' };
+    }
+
     submitBtn.disabled = false;
-    el('outLiveSummary').innerHTML = '<span>Dispatching <strong>' + formatNum(outQty) + ' ' + item.unit + '</strong> from F.Ch <strong>' + escapeHtml(item.flamingoChalanNo) + '</strong></span>';
+    el('outLiveSummary').innerHTML = '<span>Dispatching <strong>' + formatNum(outQty) + ' ' + item.unit + '</strong> (F.Ch <strong>' + escapeHtml(flChalan) + '</strong>)</span>';
     return { valid: true, available: avail, entered: outQty, after: after, unit: item.unit };
   }
 
@@ -1154,6 +1163,7 @@
     el('outCancelEditBtn').hidden = true;
     el('outSubmitBtn').textContent = 'Save OUT Entry';
     el('outParty').value = '';
+    el('outFlamingoChalan').value = '';
     el('outRemark').value = '';
     clearSelectedPendingItem();
     closePendingPicker();
@@ -1169,8 +1179,11 @@
     if (!check.valid) {
       if (check.reason === 'over') {
         showToast('OUT Blocked! Max ' + formatNum(check.available) + ' ' + check.unit + ' available.', 'error');
+      } else if (check.reason === 'missing_flamingo_chalan') {
+        showToast('Please enter Flamingo Chalan Number.', 'warn');
+        el('outFlamingoChalan').focus();
       } else {
-        showToast('Please select Party, Chalan/Design, and enter a valid Quantity.', 'warn');
+        showToast('Please select Party, Chalan, and enter a valid Quantity.', 'warn');
       }
       return;
     }
@@ -1184,7 +1197,7 @@
       inEntryId: item.id,
       partyName: item.partyName,
       partyChalanNo: item.partyChalanNo,
-      flamingoChalanNo: item.flamingoChalanNo,
+      flamingoChalanNo: el('outFlamingoChalan').value.trim(),
       designNo: item.designNo,
       unit: item.unit,
       qty: qty,
@@ -1442,8 +1455,8 @@
       return '<tr>' +
         '<td class="num">' + escapeHtml(e.date) + '</td>' +
         '<td><strong>' + escapeHtml(e.partyName) + '</strong></td>' +
-        '<td class="chalan-pair"><span>P: <strong>' + escapeHtml(e.partyChalanNo) + '</strong></span><span>F: <strong>' + escapeHtml(e.flamingoChalanNo) + '</strong></span></td>' +
-        '<td><strong>' + escapeHtml(e.designNo) + '</strong></td>' +
+        '<td><strong>' + escapeHtml(e.partyChalanNo) + '</strong></td>' +
+        '<td>' + escapeHtml(e.designNo) + '</td>' +
         '<td class="text-right num"><strong>' + formatNum(e.qty) + '</strong> ' + escapeHtml(e.unit) +
           '<div style="font-size:11px;color:' + (e.balanceQty > 0 ? 'var(--in)' : 'var(--text-muted)') + ';">' +
           (e.balanceQty > 0 ? formatNum(e.balanceQty) + ' left' : 'Completed') + '</div></td>' +
@@ -1488,9 +1501,8 @@
       return '<tr>' +
         '<td class="num">' + escapeHtml(e.date) + '</td>' +
         '<td><strong>' + escapeHtml(e.partyName) + '</strong></td>' +
-        '<td>' + escapeHtml(e.partyChalanNo) + '</td>' +
-        '<td>' + escapeHtml(e.flamingoChalanNo) + '</td>' +
-        '<td><strong>' + escapeHtml(e.designNo) + '</strong></td>' +
+        '<td><strong>' + escapeHtml(e.partyChalanNo) + '</strong></td>' +
+        '<td>' + escapeHtml(e.designNo) + '</td>' +
         '<td>' + unitTag(e.unit) + '</td>' +
         '<td class="text-right num">' + formatNum(e.qty) + '</td>' +
         '<td class="text-right num balance-val ' + balCls + '">' + formatNum(e.balanceQty) + '</td>' +
@@ -1542,7 +1554,6 @@
     el('inDate').value = e.date;
     el('inParty').value = e.partyName;
     el('inPartyChalan').value = e.partyChalanNo;
-    el('inFlamingoChalan').value = e.flamingoChalanNo;
     el('inDesign').value = e.designNo;
     setInUnit(e.unit);
     el('inQty').value = e.qty;
@@ -1567,6 +1578,7 @@
     state.editingOutOrigQty = Number(e.qty) || 0;
     state.editingOutOrigInId = e.inEntryId;
     el('outDate').value = e.date;
+    el('outFlamingoChalan').value = e.flamingoChalanNo || '';
     el('outRemark').value = e.remark || '';
     el('outEditBadge').hidden = false;
     el('outCancelEditBtn').hidden = false;
@@ -1630,7 +1642,7 @@
         return '<tr>' +
           '<td class="num">' + escapeHtml(e.date) + '</td>' +
           '<td>' + escapeHtml(isDesign ? e.partyName : e.designNo) + '</td>' +
-          '<td class="chalan-pair"><span>P: ' + escapeHtml(e.partyChalanNo) + '</span><span>F: ' + escapeHtml(e.flamingoChalanNo) + '</span></td>' +
+          '<td><strong>' + escapeHtml(e.partyChalanNo) + '</strong></td>' +
           '<td class="text-right num">' + formatNum(e.qty) + ' ' + escapeHtml(e.unit) + '</td>' +
           '<td class="text-right num balance-val ' + (e.balanceQty > 0 ? 'pos' : 'zero') + '">' + formatNum(e.balanceQty) + '</td>' +
         '</tr>';
@@ -1651,7 +1663,7 @@
 
     el('detailModalBody').innerHTML =
       '<h4 style="margin:0 0 8px;font-size:13.5px;color:var(--in);">IN Entries (' + ins.length + ')</h4>' +
-      '<div class="table-wrap" style="border:1px solid var(--border);border-radius:10px;margin-bottom:14px;"><table><thead><tr><th>Date</th><th>' + (isDesign ? 'Party' : 'Design') + '</th><th>Chalans</th><th class="text-right">IN Qty</th><th class="text-right">Pending</th></tr></thead><tbody>' + inRows + '</tbody></table></div>' +
+      '<div class="table-wrap" style="border:1px solid var(--border);border-radius:10px;margin-bottom:14px;"><table><thead><tr><th>Date</th><th>' + (isDesign ? 'Party' : 'Design') + '</th><th>Party Chalan</th><th class="text-right">IN Qty</th><th class="text-right">Pending</th></tr></thead><tbody>' + inRows + '</tbody></table></div>' +
       '<h4 style="margin:0 0 8px;font-size:13.5px;color:var(--out);">OUT Entries (' + outs.length + ')</h4>' +
       '<div class="table-wrap" style="border:1px solid var(--border);border-radius:10px;"><table><thead><tr><th>Date</th><th>' + (isDesign ? 'Party' : 'Design') + '</th><th>Chalans</th><th class="text-right">OUT Qty</th><th>Remark</th></tr></thead><tbody>' + outRows + '</tbody></table></div>';
 
@@ -1891,9 +1903,9 @@
     if (!can('canExport')) return;
     if (state.historyTab === 'in') {
       downloadCsv('flamingo_IN_' + getLocalToday() + '.csv',
-        ['Date', 'Party Name', 'Party Chalan No', 'Flamingo Chalan No', 'Design No', 'Unit', 'IN Qty', 'Pending Qty', 'Remark', 'By'],
+        ['Date', 'Party Name', 'Party Chalan No', 'Design No', 'Unit', 'IN Qty', 'Pending Qty', 'Remark', 'By'],
         state.inEntries.map(function (e) {
-          return [e.date, e.partyName, e.partyChalanNo, e.flamingoChalanNo, e.designNo, e.unit, e.qty, e.balanceQty, e.remark || '', e.createdBy || ''];
+          return [e.date, e.partyName, e.partyChalanNo, e.designNo, e.unit, e.qty, e.balanceQty, e.remark || '', e.createdBy || ''];
         })
       );
     } else {
