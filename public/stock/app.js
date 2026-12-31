@@ -738,13 +738,13 @@
     el('inEditBadge').hidden = true;
     el('inCancelEditBtn').hidden = true;
     el('inSubmitBtn').textContent = 'Save IN Entry';
+    el('inDate').value = getLocalToday();
     el('inParty').value = '';
     el('inPartyChalan').value = '';
     el('inDesign').value = '';
     el('inQty').value = '';
     el('inRemark').value = '';
     setInUnit('PCS');
-    setDefaultDates();
     updateInLiveSummary();
   }
 
@@ -787,8 +787,6 @@
 
     const prevSnapshot = JSON.stringify({ inEntries: state.inEntries, outEntries: state.outEntries, parties: state.parties });
     const tempId = editId || ('TMP-IN-' + Date.now());
-    const savedParty = entry.partyName;
-    const keepDate = entry.date;
 
     if (editId) {
       const idx = state.inEntries.findIndex(function (x) { return x.id === editId; });
@@ -821,22 +819,9 @@
     persistDataCache();
     renderAll();
 
-    // Clear for fast next entry (keep date & party for quick multi-design chalan entry!)
-    el('inEditId').value = '';
-    el('inEditBadge').hidden = true;
-    el('inCancelEditBtn').hidden = true;
-    el('inSubmitBtn').textContent = 'Save IN Entry';
-    el('inDesign').value = '';
-    el('inQty').value = '';
-    el('inRemark').value = '';
-    el('inDate').value = keepDate;
-    if (!editId) {
-      el('inParty').value = savedParty;
-      el('inDesign').focus();
-    } else {
-      resetInForm();
-    }
-    updateInLiveSummary();
+    // Clear EVERYTHING in the IN form after saving
+    resetInForm();
+    el('inParty').focus();
     showToast(editId ? 'IN updated!' : 'IN saved! (' + entry.qty + ' ' + entry.unit + ')', 'success');
 
     enqueueBackgroundSave(
@@ -1159,17 +1144,20 @@
     el('outEditId').value = '';
     state.editingOutOrigQty = 0;
     state.editingOutOrigInId = '';
+    state.pickerSearch = '';
     el('outEditBadge').hidden = true;
     el('outCancelEditBtn').hidden = true;
     el('outSubmitBtn').textContent = 'Save OUT Entry';
+    el('outDate').value = getLocalToday();
     el('outParty').value = '';
     el('outFlamingoChalan').value = '';
     el('outRemark').value = '';
+    el('pendingPickerSearch').value = '';
     clearSelectedPendingItem();
     closePendingPicker();
     el('pendingPickerBtn').disabled = true;
     el('pendingPickerLabel').textContent = 'First select a Party above';
-    setDefaultDates();
+    el('outLiveSummary').innerHTML = '<span>Select Party &amp; Chalan to dispatch stock.</span>';
     populateOutPartyDropdown();
   }
 
