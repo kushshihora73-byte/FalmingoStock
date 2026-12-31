@@ -35,4 +35,6 @@ Mobile-first **Embroidery IN / OUT** stock web app with **Red UI theme**, **Goog
 3. Update `DEFAULT_OWNER` at the top if needed, **Save**, select **`setupSheet`**, and click **Run**.
 4. **Deploy → New deployment → Web app** (`Execute as: Me`, `Who has access: Anyone`) and copy the Web App URL.
 5. Paste that URL into `SHEET_WEB_APP_URL` inside [`public/stock/config.js`](./public/stock/config.js).
-6. Deploy `public/` on **Cloudflare Pages / Workers Static Assets** via `wrangler.jsonc`.
+6. Deploy on **Cloudflare Workers Static Assets** (configured for **`https://flamingo.sntrendz.com`** via `wrangler.jsonc`):
+   - Connect `kushshihora73-byte/FalmingoStock` in **Cloudflare → Workers & Pages → Create** (or run `npx wrangler login && npx wrangler deploy`).
+   - `wrangler.jsonc` automatically attaches the custom domain `flamingo.sntrendz.com` (DNS + SSL managed by Cloudflare) and serves `public/` with `/` redirecting to `/stock/`.
