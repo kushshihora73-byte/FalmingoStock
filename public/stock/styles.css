@@ -1401,3 +1401,32 @@ tfoot td { background: var(--surface-subtle); font-weight: 800; padding: 12px 12
   .autofill-grid-3 { grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
   .autofill-grid-3 .autofill-item strong { font-size: 13.5px; }
 }
+
+/* ==================== v4.2 Big Flamingo Digi Print Logo ==================== */
+
+.auth-logo-full {
+  display: block;
+  width: 210px;
+  max-width: 72%;
+  height: auto;
+  margin: 0 auto 4px;
+  object-fit: contain;
+}
+
+.brand-icon-img {
+  width: 44px;
+  height: 44px;
+  background: #ffffff;
+  border-radius: 11px;
+  padding: 2px;
+  object-fit: contain;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.auth-brand {
+  margin-bottom: 18px;
+}
+
+.auth-card {
+  padding-top: 22px;
+}

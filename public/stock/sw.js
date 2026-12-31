@@ -1,9 +1,10 @@
 // Lightweight network-first service worker for Flamingo Stock PWA installability
-const CACHE_NAME = 'flamingo-stock-shell-v4.1';
+const CACHE_NAME = 'flamingo-stock-shell-v4.2';
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './icon.svg',
+  './logo.jpg',
+  './logo-mark.png',
   './manifest.webmanifest',
 ];
 

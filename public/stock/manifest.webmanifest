@@ -6,13 +6,13 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#7f1d1d",
+  "background_color": "#ffffff",
   "theme_color": "#7f1d1d",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./logo-mark.png",
+      "sizes": "440x440",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
