@@ -1,0 +1,10 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/stock/config.js
+  Cache-Control: no-store, max-age=0
+
+/stock/sw.js
+  Cache-Control: no-store, max-age=0

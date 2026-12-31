@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Flamingo Stock</title>
+  <meta name="description" content="Flamingo Stock — Embroidery party & design-wise IN/OUT stock manager." />
+  <meta name="theme-color" content="#7f1d1d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Flamingo Stock" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css?v=4.0" />
+</head>
+<body>
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <section class="auth-screen" id="authScreen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="./icon.svg" alt="Flamingo Stock" class="auth-logo" />
+        <h1 class="auth-title" id="authTitle">Flamingo Stock</h1>
+        <p class="auth-sub" id="authSub">Embroidery Account • Login with Name, Mobile &amp; PIN</p>
+      </div>
+
+      <div class="auth-error" id="authError" hidden></div>
+
+      <form id="loginForm" autocomplete="on">
+        <div class="form-field">
+          <label for="loginName">Name</label>
+          <input type="text" class="input" id="loginName" placeholder="e.g. Kush or Ramesh" autocomplete="name" required />
+        </div>
+        <div class="form-field" style="margin-top:12px;">
+          <label for="loginUsername">Mobile Number</label>
+          <input type="tel" class="input num" id="loginUsername" placeholder="Enter 10-digit mobile number" inputmode="numeric" autocomplete="username" required />
+        </div>
+        <div class="form-field" style="margin-top:12px;">
+          <label for="loginPin">PIN</label>
+          <div class="pin-wrap">
+            <input type="password" class="input num" id="loginPin" placeholder="Enter 4-digit PIN" inputmode="numeric" autocomplete="current-password" required />
+            <button type="button" class="pin-toggle" data-toggle-pin="loginPin" aria-label="Show PIN">👁</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block" style="margin-top:20px;" id="loginSubmitBtn">
+          Login
+        </button>
+      </form>
+    </div>
+    <div class="auth-footer">Flamingo Stock Manager</div>
+  </section>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="appShell" hidden>
+    <!-- Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <img src="./icon.svg" alt="FS" class="brand-icon" />
+          <div class="brand-text">
+            <div class="brand-title" id="appTitle">Flamingo Stock</div>
+            <div class="brand-sub" id="userBadgeText">Signed in</div>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="sync-pill" id="syncPill" title="Sync status">
+            <span class="sync-dot"></span>
+            <span class="sync-label" id="syncLabel">Live</span>
+          </div>
+
+          <button type="button" class="icon-btn" id="refreshBtn" title="Refresh data" aria-label="Refresh data">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+              <polyline points="21 3 21 9 15 9" />
+            </svg>
+          </button>
+
+          <button type="button" class="icon-btn" id="headerLogoutBtn" title="Logout" aria-label="Logout">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- PWA Install Banner -->
+      <div class="install-banner" id="installBanner" hidden>
+        <span>Install Flamingo Stock on your phone for 1-tap access</span>
+        <button type="button" class="btn btn-sm btn-primary" id="installAppBtn">Install App</button>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="mode-nav" aria-label="Main navigation">
+        <button type="button" class="mode-btn" data-tab="in" data-perm="canAddIn">
+          <span class="badge-dir">IN</span>
+          <span>Mal Aavyo</span>
+        </button>
+        <button type="button" class="mode-btn" data-tab="out" data-perm="canAddOut">
+          <span class="badge-dir">OUT</span>
+          <span>Mal Gayo</span>
+        </button>
+        <button type="button" class="mode-btn" data-tab="dashboard" data-perm="canViewDashboard">
+          <span>Stock</span>
+        </button>
+        <button type="button" class="mode-btn" data-tab="history" data-perm="canViewHistory">
+          <span>History</span>
+        </button>
+        <button type="button" class="mode-btn" data-tab="admin">
+          <span id="desktopAdminLabel">Account</span>
+        </button>
+      </nav>
+
+      <!-- ==================== IN ENTRY VIEW ==================== -->
+      <section class="view" id="view-in">
+        <div class="card in-form">
+          <div class="card-header in-accent">
+            <div>
+              <h2 class="card-title" style="color:var(--in);">
+                <span class="tag tag-ok">IN</span>
+                Mal Aavyo (Receive Entry)
+              </h2>
+              <p class="card-subtitle" id="inEditBadge" hidden style="color:var(--warn);font-weight:700;">Editing existing entry</p>
+            </div>
+          </div>
+
+          <form class="card-body" id="inForm" autocomplete="off">
+            <input type="hidden" id="inEditId" value="" />
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="inDate">Date <span class="req">*</span></label>
+                <input type="date" class="input" id="inDate" required />
+              </div>
+
+              <div class="form-field">
+                <label for="inParty">Party Name <span class="req">*</span></label>
+                <input type="text" class="input" id="inParty" list="partySuggestions" placeholder="Type or select Party Name" required />
+                <div class="field-hint" id="inPartyHint">Navu party name automatic Master ma add thase</div>
+              </div>
+
+              <div class="form-field">
+                <label for="inPartyChalan">Party Chalan No <span class="req">*</span></label>
+                <input type="text" class="input" id="inPartyChalan" list="partyChalanSuggestions" placeholder="e.g. PC-1042" required />
+              </div>
+
+              <div class="form-field">
+                <label for="inFlamingoChalan">Flamingo Chalan No <span class="req">*</span></label>
+                <input type="text" class="input" id="inFlamingoChalan" list="flamingoChalanSuggestions" placeholder="e.g. FL-205" required />
+              </div>
+
+              <div class="form-field">
+                <label for="inDesign">Design No <span class="req">*</span></label>
+                <input type="text" class="input" id="inDesign" list="designSuggestions" placeholder="e.g. D-101" required />
+              </div>
+
+              <div class="form-field">
+                <label>Unit <span class="req">*</span></label>
+                <input type="hidden" id="inUnit" value="PCS" />
+                <div class="unit-toggle" id="inUnitToggle" role="radiogroup" aria-label="Unit">
+                  <button type="button" class="unit-btn active" data-unit="PCS">PCS</button>
+                  <button type="button" class="unit-btn" data-unit="MTR">MTR</button>
+                </div>
+              </div>
+
+              <div class="form-field">
+                <label for="inQty">Quantity <span class="req">*</span></label>
+                <div class="qty-input-wrap">
+                  <input type="number" class="input num qty-big" id="inQty" min="0.01" step="0.01" inputmode="decimal" placeholder="0" required />
+                  <span class="qty-unit-badge" id="inQtyUnitBadge">PCS</span>
+                </div>
+              </div>
+
+              <div class="form-field form-span-2">
+                <label for="inRemark">Remark</label>
+                <input type="text" class="input" id="inRemark" placeholder="Optional note (e.g. Urgent, colour note...)" />
+              </div>
+            </div>
+
+            <div class="form-footer">
+              <div class="live-summary" id="inLiveSummary">
+                <span>Ready to save IN entry.</span>
+              </div>
+              <div class="btn-group">
+                <button type="button" class="btn btn-outline" id="inCancelEditBtn" hidden>Cancel</button>
+                <button type="submit" class="btn btn-in btn-lg" id="inSubmitBtn">Save IN Entry</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="card spacer-top">
+          <div class="card-header">
+            <h3 class="card-title" style="font-size:15px;">Last 5 IN Entries</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Party</th>
+                  <th>Chalans</th>
+                  <th>Design</th>
+                  <th class="text-right">Qty</th>
+                </tr>
+              </thead>
+              <tbody id="recentInBody"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="recentInEmpty" hidden>No IN entries yet.</div>
+        </div>
+      </section>
+
+      <!-- ==================== OUT ENTRY VIEW ==================== -->
+      <section class="view" id="view-out">
+        <div class="card out-form">
+          <div class="card-header out-accent">
+            <div>
+              <h2 class="card-title" style="color:var(--out);">
+                <span class="tag tag-warn">OUT</span>
+                Mal Gayo (Dispatch Entry)
+              </h2>
+              <p class="card-subtitle" id="outEditBadge" hidden style="color:var(--warn);font-weight:700;">Editing existing OUT entry</p>
+            </div>
+          </div>
+
+          <form class="card-body" id="outForm" autocomplete="off">
+            <input type="hidden" id="outEditId" value="" />
+            <input type="hidden" id="outInEntryId" value="" />
+
+            <div class="form-grid out-top-grid">
+              <div class="form-field">
+                <label for="outDate">Date <span class="req">*</span></label>
+                <input type="date" class="input" id="outDate" required />
+              </div>
+
+              <div class="form-field form-span-2">
+                <label for="outParty">1. Select Party (Pending Stock) <span class="req">*</span></label>
+                <select class="select" id="outParty" required>
+                  <option value="">-- Select Party --</option>
+                </select>
+                <div class="field-hint" id="outPartyHint">Fakt pending mal vali party show thase</div>
+              </div>
+            </div>
+
+            <!-- Custom Mobile-Friendly Pending Chalan / Design Dropdown -->
+            <div class="form-field" style="margin-top:14px;">
+              <label>2. Select Chalan / Design / Pending Qty <span class="req">*</span></label>
+              <div class="picker" id="pendingPicker">
+                <button type="button" class="picker-trigger" id="pendingPickerBtn" disabled aria-expanded="false">
+                  <span id="pendingPickerLabel">First select a Party above</span>
+                  <span class="picker-chevron">▾</span>
+                </button>
+                <div class="picker-menu" id="pendingPickerMenu" hidden>
+                  <div class="picker-search-wrap">
+                    <input type="text" class="input" id="pendingPickerSearch" placeholder="Search Design / Party Chalan / Flamingo Chalan..." />
+                  </div>
+                  <div class="picker-list" id="pendingPickerList"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Auto-Filled Read-Only Details Card -->
+            <div class="autofill-box" id="outAutofillBox" hidden>
+              <div class="autofill-title">Auto-filled Details</div>
+              <div class="autofill-grid">
+                <div class="autofill-item">
+                  <span>Party Chalan No</span>
+                  <strong id="outAutoPartyChalan">-</strong>
+                </div>
+                <div class="autofill-item">
+                  <span>Flamingo Chalan No</span>
+                  <strong id="outAutoFlamingoChalan">-</strong>
+                </div>
+                <div class="autofill-item">
+                  <span>Design No</span>
+                  <strong id="outAutoDesign">-</strong>
+                </div>
+                <div class="autofill-item">
+                  <span>Unit</span>
+                  <strong id="outAutoUnit">-</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- OUT Qty & Remark -->
+            <div class="form-grid" style="margin-top:14px;">
+              <div class="form-field">
+                <label for="outQty">3. OUT Quantity <span class="req">*</span></label>
+                <div class="qty-input-wrap">
+                  <input type="number" class="input num qty-big" id="outQty" min="0.01" step="0.01" inputmode="decimal" placeholder="0" disabled required />
+                  <span class="qty-unit-badge" id="outQtyUnitBadge">UNIT</span>
+                </div>
+                <div class="field-hint" id="outQtyHint"></div>
+              </div>
+
+              <div class="form-field form-span-2">
+                <label for="outRemark">Remark</label>
+                <input type="text" class="input" id="outRemark" placeholder="Optional note (e.g. Tempo no, partial dispatch...)" />
+              </div>
+            </div>
+
+            <!-- Live Available & After OUT Balance Box (Turns RED on over-OUT!) -->
+            <div class="big-balance-box" id="outBalanceBox" hidden>
+              <div>
+                <div class="bal-label">Available Stock</div>
+                <div class="bal-num num" id="outBalValue">0 PCS</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="bal-label" id="outAfterLabel">After OUT</div>
+                <div class="bal-num num" id="outAfterValue">0 PCS</div>
+              </div>
+            </div>
+
+            <div class="form-footer">
+              <div class="live-summary" id="outLiveSummary">
+                <span>Select Party &amp; Chalan to dispatch stock.</span>
+              </div>
+              <div class="btn-group">
+                <button type="button" class="btn btn-outline" id="outCancelEditBtn" hidden>Cancel</button>
+                <button type="submit" class="btn btn-out btn-lg" id="outSubmitBtn" disabled>Save OUT Entry</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="card spacer-top">
+          <div class="card-header">
+            <h3 class="card-title" style="font-size:15px;">Last 5 OUT Entries</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Party</th>
+                  <th>Chalans</th>
+                  <th>Design</th>
+                  <th class="text-right">OUT Qty</th>
+                </tr>
+              </thead>
+              <tbody id="recentOutBody"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="recentOutEmpty" hidden>No OUT entries yet.</div>
+        </div>
+      </section>
+
+      <!-- ==================== STOCK DASHBOARD VIEW ==================== -->
+      <section class="view" id="view-dashboard">
+        <div class="kpi-grid">
+          <div class="kpi-card balance">
+            <div class="kpi-label">Pending PCS</div>
+            <div class="kpi-value num"><span id="kpiPendingPcs">0</span><span class="kpi-unit">PCS</span></div>
+            <div class="kpi-meta" id="kpiPcsMeta" style="color:#fecaca;">IN 0 • OUT 0</div>
+          </div>
+          <div class="kpi-card balance-alt">
+            <div class="kpi-label">Pending MTR</div>
+            <div class="kpi-value num"><span id="kpiPendingMtr">0</span><span class="kpi-unit">MTR</span></div>
+            <div class="kpi-meta" id="kpiMtrMeta">IN 0 • OUT 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Pending Parties</div>
+            <div class="kpi-value num" id="kpiPendingParties">0</div>
+            <div class="kpi-meta" id="kpiTotalPartiesMeta">0 total parties</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Open Chalans</div>
+            <div class="kpi-value num" id="kpiOpenChalans">0</div>
+            <div class="kpi-meta" id="syncTimeText">Ready</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="stockCardTitle">Party-Wise Stock</h2>
+              <p class="card-subtitle" id="stockCardSubtitle">PCS &amp; MTR shown separately • Tap row for full chalan details</p>
+            </div>
+            <div class="btn-group no-print">
+              <div class="sub-tabs" id="stockModeTabs">
+                <button type="button" class="sub-tab active" data-stock-mode="party">Party Wise</button>
+                <button type="button" class="sub-tab" data-stock-mode="design">Design Wise</button>
+              </div>
+              <div class="btn-group" id="dashboardExportGroup">
+                <button type="button" class="btn btn-sm btn-outline" id="exportStockCsvBtn">Export CSV</button>
+                <button type="button" class="btn btn-sm btn-outline" id="printStockBtn">Print</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body" style="padding-bottom:12px;">
+            <div class="filter-bar">
+              <div class="search-wrap">
+                <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                <input type="text" class="input" id="stockSearchInput" placeholder="Search Party, Design, Chalan..." />
+              </div>
+
+              <select class="select filter-select" id="stockPartyFilter" aria-label="Filter by Party">
+                <option value="">All Parties</option>
+              </select>
+
+              <select class="select filter-select" id="stockDesignFilter" aria-label="Filter by Design">
+                <option value="">All Designs</option>
+              </select>
+            </div>
+
+            <div class="filter-chips-row">
+              <div class="chip-row" id="stockUnitChips">
+                <button type="button" class="chip active" data-unit-filter="all">All Units</button>
+                <button type="button" class="chip" data-unit-filter="PCS">PCS</button>
+                <button type="button" class="chip" data-unit-filter="MTR">MTR</button>
+              </div>
+
+              <div class="chip-row" id="stockStatusChips">
+                <button type="button" class="chip active" data-status-filter="all">All Status</button>
+                <button type="button" class="chip" data-status-filter="pending">Pending</button>
+                <button type="button" class="chip" data-status-filter="done">Completed</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th id="stockKeyHeader">Party Name</th>
+                  <th>Unit</th>
+                  <th class="text-right">IN</th>
+                  <th class="text-right">OUT</th>
+                  <th class="text-right">Pending</th>
+                  <th>Status</th>
+                  <th class="text-right no-print" id="quickEntryHeader">Action</th>
+                </tr>
+              </thead>
+              <tbody id="stockTableBody"></tbody>
+              <tfoot id="stockTableFoot"></tfoot>
+            </table>
+          </div>
+          <div class="empty-state" id="stockEmptyState" hidden>No matching stock found.</div>
+        </div>
+      </section>
+
+      <!-- ==================== HISTORY VIEW ==================== -->
+      <section class="view" id="view-history">
+        <div class="card">
+          <div class="card-header">
+            <div class="sub-tabs">
+              <button type="button" class="sub-tab active" data-history="in" id="histTabIn">IN (<span id="histInCount">0</span>)</button>
+              <button type="button" class="sub-tab" data-history="out" id="histTabOut">OUT (<span id="histOutCount">0</span>)</button>
+            </div>
+
+            <div class="toolbar" style="flex:1; justify-content:flex-end;">
+              <div class="search-wrap" style="max-width:280px;">
+                <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                <input type="text" class="input" id="historySearchInput" placeholder="Search party, design, chalan..." />
+              </div>
+              <button type="button" class="btn btn-sm btn-outline" id="exportHistoryCsvBtn">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="table-wrap" id="historyInWrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Party</th>
+                  <th>Party Chalan</th>
+                  <th>Flamingo Chalan</th>
+                  <th>Design</th>
+                  <th>Unit</th>
+                  <th class="text-right">IN Qty</th>
+                  <th class="text-right">Pending</th>
+                  <th>Remark</th>
+                  <th>By</th>
+                  <th class="text-right" id="histInActHead">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="historyInBody"></tbody>
+            </table>
+            <div class="empty-state" id="historyInEmpty" hidden>No IN entries found.</div>
+          </div>
+
+          <div class="table-wrap" id="historyOutWrap" hidden>
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Party</th>
+                  <th>Party Chalan</th>
+                  <th>Flamingo Chalan</th>
+                  <th>Design</th>
+                  <th>Unit</th>
+                  <th class="text-right">OUT Qty</th>
+                  <th>Remark</th>
+                  <th>By</th>
+                  <th class="text-right" id="histOutActHead">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="historyOutBody"></tbody>
+            </table>
+            <div class="empty-state" id="historyOutEmpty" hidden>No OUT entries found.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== ADMIN / ACCOUNT VIEW ==================== -->
+      <section class="view" id="view-admin">
+        <!-- Owner-only: Users & Permissions -->
+        <div class="card" id="ownerUsersCard" hidden>
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Users &amp; Permissions</h2>
+              <p class="card-subtitle">Give each karigar/staff only the access they need.</p>
+            </div>
+            <div class="btn-group">
+              <a class="btn btn-outline btn-sm" id="openSheetLink" target="_blank" rel="noopener" hidden>Open Google Sheet ↗</a>
+              <button type="button" class="btn btn-primary" id="addUserBtn">+ Add User</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="users-grid" id="usersList"></div>
+            <div class="empty-state" id="usersEmpty" hidden>Loading users...</div>
+          </div>
+        </div>
+
+        <!-- Owner-only: Party Master (Auto-filled from IN + manual manage) -->
+        <div class="card spacer-top" id="ownerPartyCard" hidden>
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Party Master</h2>
+              <p class="card-subtitle">IN entry ma navu party name type karo atle automatic ahi add thai jay chhe.</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <form id="partyForm" class="quality-add-row" autocomplete="off">
+              <input type="text" class="input" id="newPartyInput" placeholder="e.g. Shreeji Embroidery, Radhe Fashion" required />
+              <button type="submit" class="btn btn-primary" id="addPartyBtn">+ Add Party</button>
+            </form>
+            <div class="quality-list" id="partyList"></div>
+            <div class="empty-state" id="partyEmpty" style="padding:18px 8px;" hidden>No parties added yet. Add a party above or save an IN entry.</div>
+          </div>
+        </div>
+
+        <!-- Account Actions Card -->
+        <div class="card spacer-top">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" id="accountCardTitle">My Account</h2>
+              <p class="card-subtitle" id="accountCardSub"></p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div id="myPermsBox" style="margin-bottom:16px;"></div>
+            <div class="account-actions">
+              <button type="button" class="btn btn-outline" id="changePinBtn">Change My PIN</button>
+              <button type="button" class="btn btn-outline" id="guideInstallBtn">Install on Phone</button>
+              <button type="button" class="btn btn-danger-soft" id="logoutBtn">Logout</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="Mobile navigation">
+      <button type="button" class="bnav-btn" data-tab="in" data-perm="canAddIn">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14" /><path d="M5 12l7 7 7-7" /></svg>
+        <span>IN</span>
+      </button>
+      <button type="button" class="bnav-btn" data-tab="out" data-perm="canAddOut">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5" /><path d="M5 12l7-7 7 7" /></svg>
+        <span>OUT</span>
+      </button>
+      <button type="button" class="bnav-btn" data-tab="dashboard" data-perm="canViewDashboard">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+        <span>Stock</span>
+      </button>
+      <button type="button" class="bnav-btn" data-tab="history" data-perm="canViewHistory">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 15" /></svg>
+        <span>History</span>
+      </button>
+      <button type="button" class="bnav-btn" data-tab="admin">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+        <span id="mobileAdminLabel">Account</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Autocomplete datalists -->
+  <datalist id="partySuggestions"></datalist>
+  <datalist id="designSuggestions"></datalist>
+  <datalist id="partyChalanSuggestions"></datalist>
+  <datalist id="flamingoChalanSuggestions"></datalist>
+
+  <!-- Add / Edit User Modal -->
+  <div class="modal-backdrop" id="userModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="userModalTitle">Add Staff User</h3>
+        <button type="button" class="close-btn" id="closeUserModalBtn">&times;</button>
+      </div>
+      <form id="userForm" autocomplete="off">
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="uName">Karigar / Staff Name <span class="req">*</span></label>
+            <input type="text" class="input" id="uName" placeholder="e.g. Ramesh" required />
+          </div>
+          <div class="form-field" style="margin-top:12px;">
+            <label for="uUsername">Mobile Number <span class="req">*</span></label>
+            <input type="tel" class="input num" id="uUsername" inputmode="numeric" placeholder="e.g. 9876543210" required />
+          </div>
+          <div class="form-field" style="margin-top:12px;">
+            <label for="uPin">4-digit PIN <span id="uPinHintLabel">(min 4)</span></label>
+            <input type="text" class="input num" id="uPin" inputmode="numeric" placeholder="e.g. 1234" />
+          </div>
+
+          <label class="perm-row" style="margin-top:14px; background:#fdf8f8;">
+            <div class="perm-row-text">
+              <strong>Account Active</strong>
+              <span>Off karso to user login nahi kari sake</span>
+            </div>
+            <input type="checkbox" id="uActive" checked />
+          </label>
+
+          <h4 style="margin:16px 0 6px; font-size:13px; text-transform:uppercase; color:#6b5e60;">Permissions</h4>
+          <div class="perm-list">
+            <label class="perm-row">
+              <div class="perm-row-text"><strong>Mal Aavyo (IN Entry)</strong><span>IN entry add kari sake</span></div>
+              <input type="checkbox" id="pAddIn" />
+            </label>
+            <label class="perm-row">
+              <div class="perm-row-text"><strong>Mal Gayo (OUT Entry)</strong><span>OUT entry add kari sake</span></div>
+              <input type="checkbox" id="pAddOut" />
+            </label>
+            <label class="perm-row">
+              <div class="perm-row-text"><strong>Stock Dashboard</strong><span>Party &amp; Design-wise stock joi sake</span></div>
+              <input type="checkbox" id="pViewDashboard" />
+            </label>
+            <label class="perm-row">
+              <div class="perm-row-text"><strong>History / Records</strong><span>Badhi entry list joi sake</span></div>
+              <input type="checkbox" id="pViewHistory" />
+            </label>
+            <label class="perm-row">
+              <div class="perm-row-text"><strong>Edit Entries</strong><span>Junu record sudhari sake</span></div>
+              <input type="checkbox" id="pEdit" />
+            </label>
+            <label class="perm-row">
+              <div class="perm-row-text"><strong>Delete Entries</strong><span>Record delete kari sake</span></div>
+              <input type="checkbox" id="pDelete" />
+            </label>
+            <label class="perm-row">
+              <div class="perm-row-text"><strong>Export CSV / Print</strong><span>Excel/CSV report nikali sake</span></div>
+              <input type="checkbox" id="pExport" />
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelUserModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="saveUserBtn">Save User</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Change My PIN Modal -->
+  <div class="modal-backdrop" id="pinModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Change My PIN</h3>
+        <button type="button" class="close-btn" id="closePinModalBtn">&times;</button>
+      </div>
+      <form id="pinForm" autocomplete="off">
+        <div class="modal-body">
+          <div class="form-field">
+            <label for="curPinInput">Current PIN</label>
+            <input type="password" class="input" id="curPinInput" required />
+          </div>
+          <div class="form-field" style="margin-top:12px;">
+            <label for="newPinInput">New PIN (min 4)</label>
+            <input type="password" class="input" id="newPinInput" minlength="4" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" id="cancelPinModalBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="savePinBtn">Update PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Party / Design Detail Modal -->
+  <div class="modal-backdrop" id="detailModal" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="detailModalTitle">Stock Breakdown</h3>
+        <button type="button" class="close-btn" id="closeDetailModalBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="detailModalBody"></div>
+      <div class="modal-footer">
+        <div class="btn-group">
+          <button type="button" class="btn btn-sm btn-in" id="modalQuickInBtn">+ IN</button>
+          <button type="button" class="btn btn-sm btn-out" id="modalQuickOutBtn">+ OUT</button>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline" id="closeDetailFooterBtn">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Install Guide Modal -->
+  <div class="modal-backdrop" id="installModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Install App on Your Phone</h3>
+        <button type="button" class="close-btn" id="closeInstallModalBtn">&times;</button>
+      </div>
+      <div class="modal-body" style="font-size:14.5px; line-height:1.6;">
+        <p style="margin-top:0;"><strong>Android (Chrome):</strong></p>
+        <ol style="padding-left:20px; margin-top:4px;">
+          <li>Tap the <strong>⋮ (3 dots)</strong> menu at top-right.</li>
+          <li>Tap <strong>"Add to Home screen"</strong> or <strong>"Install app"</strong>.</li>
+          <li>Tap <strong>Install</strong> — Flamingo Stock icon will appear like a real app!</li>
+        </ol>
+        <p><strong>iPhone (Safari):</strong></p>
+        <ol style="padding-left:20px; margin-top:4px; margin-bottom:0;">
+          <li>Tap the <strong>Share (↑)</strong> icon at the bottom.</li>
+          <li>Scroll and tap <strong>"Add to Home Screen"</strong>.</li>
+          <li>Tap <strong>Add</strong>!</li>
+        </ol>
+      </div>
+      <div class="modal-footer" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-primary btn-sm" id="closeInstallFooterBtn">Got It</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="./config.js?v=4.0"></script>
+  <script src="./app.js?v=4.0"></script>
+</body>
+</html>
