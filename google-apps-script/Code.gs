@@ -14,7 +14,7 @@
  * existing v4.0 sheets — no column shift!
  */
 
-const APP_VERSION = '4.1';
+const APP_VERSION = '4.4';
 const SESSION_DAYS = 3650; // Stay logged in until manual Logout or Admin disables/resets user
 const SCHEMA_CACHE_KEY = 'flm_schema_ready_v4';
 const PARTIES_CACHE_KEY = 'flm_parties_v4';
@@ -423,24 +423,21 @@ function addParty_(ss, nameRaw, user) {
 function deleteParty_(ss, nameRaw) {
   const target = String(nameRaw || '').trim().toLowerCase();
   if (!target) throw new Error('Party Name is required.');
-  const inRows = readDataRows_(ss.getSheetByName(SHEET_NAMES.IN), IN_HEADERS.length);
-  const usedIn = inRows.some(function (r) {
-    return String(unescapeText_(r[2]) || '').trim().toLowerCase() === target;
-  });
-  if (usedIn) {
-    throw new Error('Cannot delete party: IN entries exist for this party.');
-  }
   const sheet = ss.getSheetByName(SHEET_NAMES.PARTIES);
-  if (!sheet || sheet.getLastRow() < 2) throw new Error('Party not found.');
-  const vals = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
-  for (let i = vals.length - 1; i >= 0; i--) {
-    if (String(unescapeText_(vals[i][0])).trim().toLowerCase() === target) {
-      sheet.deleteRow(i + 2);
+  if (sheet && sheet.getLastRow() >= 2) {
+    const vals = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+    let removed = false;
+    for (let i = vals.length - 1; i >= 0; i--) {
+      if (String(unescapeText_(vals[i][0])).trim().toLowerCase() === target) {
+        sheet.deleteRow(i + 2);
+        removed = true;
+      }
+    }
+    if (removed) {
       CacheService.getScriptCache().remove(PARTIES_CACHE_KEY);
-      return readParties_(ss);
     }
   }
-  throw new Error('Party not found.');
+  return readParties_(ss);
 }
 
 /* ==================== Auth & User Management (with Fast Cache) ==================== */
@@ -1161,9 +1158,9 @@ function readAllData_(ss) {
     pendingItems: pendingItems,
     stockPartyWise: computePartyWiseStock_(inEntries, outEntries),
     stockDesignWise: computeDesignWiseStock_(inEntries, outEntries),
-    parties: Object.keys(partySet).sort(naturalSort_),
+    parties: parties,
     suggestions: {
-      parties: Object.keys(partySet).sort(naturalSort_),
+      parties: parties,
       designs: Object.keys(designSet).sort(naturalSort_),
       partyChalans: Object.keys(partyChalanSet).sort(naturalSort_),
       flamingoChalans: Object.keys(flamingoChalanSet).sort(naturalSort_),

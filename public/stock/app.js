@@ -390,9 +390,21 @@
       return c !== 0 ? c : naturalSort(a.unit, b.unit);
     });
 
-    state.parties = Object.keys(partySet).sort(naturalSort);
+    // Keep state.parties strictly as Party_Master (do NOT re-add deleted parties from old IN entries!)
+    const cleanParties = [];
+    const seenMaster = {};
+    (state.parties || []).forEach(function (p) {
+      const clean = String(p || '').trim();
+      const k = clean.toLowerCase();
+      if (clean && !seenMaster[k]) {
+        seenMaster[k] = true;
+        cleanParties.push(clean);
+      }
+    });
+    cleanParties.sort(naturalSort);
+    state.parties = cleanParties;
     state.suggestions = {
-      parties: state.parties,
+      parties: cleanParties,
       designs: Object.keys(designSet).sort(naturalSort),
       partyChalans: Object.keys(pChalanSet).sort(naturalSort),
       flamingoChalans: Object.keys(fChalanSet).sort(naturalSort),
@@ -1271,8 +1283,11 @@
     fillDatalist('partyChalanSuggestions', state.suggestions.partyChalans);
     fillDatalist('flamingoChalanSuggestions', state.suggestions.flamingoChalans);
 
-    // Dashboard Party & Design Filter dropdowns
-    fillSelect('stockPartyFilter', 'All Parties', state.suggestions.parties, state.stockPartyFilter);
+    // Dashboard Party filter includes both Party Master + any historical stock parties
+    const filterPartySet = {};
+    (state.parties || []).forEach(function (p) { if (p) filterPartySet[p] = true; });
+    (state.stockPartyWise || []).forEach(function (r) { if (r.partyName) filterPartySet[r.partyName] = true; });
+    fillSelect('stockPartyFilter', 'All Parties', Object.keys(filterPartySet).sort(naturalSort), state.stockPartyFilter);
     fillSelect('stockDesignFilter', 'All Designs', state.suggestions.designs, state.stockDesignFilter);
   }
 
@@ -1700,16 +1715,33 @@
   }
 
   async function handleDeleteParty(name) {
-    if (!confirm('Remove "' + name + '" from Party Master?')) return;
+    const target = String(name || '').trim().toLowerCase();
+    const inCount = state.inEntries.filter(function (e) { return String(e.partyName || '').trim().toLowerCase() === target; }).length;
+    const outCount = state.outEntries.filter(function (e) { return String(e.partyName || '').trim().toLowerCase() === target; }).length;
+    const msg = (inCount > 0 || outCount > 0)
+      ? '"' + name + '" ni ' + inCount + ' IN / ' + outCount + ' OUT entry chhe.\nParty Master mathi delete karvi chhe? (Juna entries History ma safe rahese.)'
+      : 'Remove "' + name + '" from Party Master?';
+    if (!confirm(msg)) return;
+
+    const prevParties = state.parties.slice();
+    state.parties = state.parties.filter(function (p) { return p.toLowerCase() !== target; });
+    recomputeLocalStock();
+    persistDataCache();
+    renderAll();
+
     try {
       const res = await apiPost({ action: 'deleteParty', name: name });
       if (!res.ok) throw new Error(res.error || 'Could not delete party.');
-      state.parties = res.parties || [];
+      state.parties = Array.isArray(res.parties) ? res.parties : state.parties;
       recomputeLocalStock();
       persistDataCache();
       renderAll();
-      showToast('Party removed', 'success');
+      showToast('"' + name + '" Party Master mathi delete thai gayi!', 'success');
     } catch (err) {
+      state.parties = prevParties;
+      recomputeLocalStock();
+      persistDataCache();
+      renderAll();
       showToast(err.message || 'Failed to remove party', 'error');
     }
   }
